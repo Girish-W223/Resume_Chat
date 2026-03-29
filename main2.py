@@ -39,7 +39,8 @@ app.add_middleware(
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
 INDEX_NAME = os.getenv("PINECONE_INDEX_NAME") 
 EMBEDDING_MODEL = "models/gemini-embedding-001" 
-LLM_MODEL = "gemini-2.5-flash"
+
+LLM_MODEL = "gemini-flash-latest"
 
 embeddings = GoogleGenerativeAIEmbeddings(
     model=EMBEDDING_MODEL,
@@ -53,7 +54,13 @@ vector_store = PineconeVectorStore(
     pinecone_api_key=PINECONE_API_KEY
 )
 
-llm = ChatGoogleGenerativeAI(model=LLM_MODEL, temperature=0.1)
+os.environ["GOOGLE_API_VERSION"] = "v1"
+
+llm = ChatGoogleGenerativeAI(
+    model=LLM_MODEL,
+    temperature=0.1,
+    google_api_key=os.getenv("GOOGLE_API_KEY")
+)
 
 history_store = {}
 bm25_retriever = None
@@ -99,7 +106,12 @@ def get_hybrid_rerank_retriever():
     return compression_retriever
 
 prompt = ChatPromptTemplate.from_messages([
-    ("system", "Answer based ONLY on context in a natural way. If unknown, say so: {context}"),
+    ("system", """You are a professional Resume Analysis Assistant. 
+    Use the provided context to answer questions about the candidate accurately. 
+    If the answer isn't in the context, say you don't know based on the documents provided.
+    
+    Context:
+    {context}"""),
     MessagesPlaceholder(variable_name="history"),
     ("human", "{question}"),
 ])
